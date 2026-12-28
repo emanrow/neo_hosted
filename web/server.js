@@ -490,15 +490,16 @@ function createApp(config, deps = {}) {
   }
 
   // ---------------------------------------------------------------------
-  // The phone widget: three routes with no cookie (lib/widget-store.js).
+  // The phone widget: three GET routes with no cookie (lib/widget-store.js).
   // A widget starts by asking for a code, shows it, and asks again until
   // the writer has typed it into NEO (widget:pair); from then on it reads
-  // the stats with the token it was handed. Every answer here is 200 with
-  // ok false for "not yet", since the phone treats a 4xx at install as a
-  // broken widget; only a token that is no longer good gets a 401, which
-  // tells the widget to pair again.
+  // the stats with the token it was handed. GETs, because a widget's load()
+  // may only read; the pairing's secret lives ten minutes and is spent on
+  // its first good answer. Every answer here is 200 with a status word for
+  // "not yet", since the phone treats a 4xx at install as a broken widget;
+  // only a token that is no longer good gets a 401, which tells the widget
+  // to pair again.
   // ---------------------------------------------------------------------
-  const WIDGET_BODY_LIMIT = 4 * 1024;
   function handleWidgetPair(req, res) {
     const client = clientAddress(req, config.trustProxy);
     if (!widgetPairsPerClient.allowed(client)) throw new HttpError(429, 'Too many pairing codes asked for; try again later');
@@ -506,9 +507,8 @@ function createApp(config, deps = {}) {
     sendJSON(res, 200, { ok: true, result: pairings.start() });
   }
 
-  async function handleWidgetClaim(req, res) {
-    const { secret } = await readJSONBody(req, WIDGET_BODY_LIMIT);
-    const outcome = pairings.redeem(String(secret || ''));
+  async function handleWidgetClaim(url, req, res) {
+    const outcome = pairings.redeem(String(url.searchParams.get('secret') || ''));
     if (outcome.status !== 'paired') return sendJSON(res, 200, { ok: true, result: { status: outcome.status } });
     const user = await users.findById(outcome.userId);
     if (!user) return sendJSON(res, 200, { ok: true, result: { status: 'expired' } });
@@ -555,8 +555,8 @@ function createApp(config, deps = {}) {
       if (p === '/auth/reset') return handleReset(req, res);
     }
     if (method === 'GET' && p === '/auth/verify') return handleVerify(url, req, res);
-    if (method === 'POST' && p === '/widget/pair') return handleWidgetPair(req, res);
-    if (method === 'POST' && p === '/widget/claim') return handleWidgetClaim(req, res);
+    if (method === 'GET' && p === '/widget/pair') return handleWidgetPair(req, res);
+    if (method === 'GET' && p === '/widget/claim') return handleWidgetClaim(url, req, res);
     if (method === 'GET' && p === '/widget/stats') return handleWidgetStats(req, res);
 
     const user = await currentUser(req);

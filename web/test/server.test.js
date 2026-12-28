@@ -447,16 +447,17 @@ describe('the hosted server', () => {
     const saved = cookie;
     cookie = '';
     // the widget, with no cookie: a code to show, then asking until it is typed
-    const started = await (await call('POST', '/widget/pair', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).json();
+    const started = await (await call('GET', '/widget/pair', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).json();
     assert.match(started.result.code, /^[A-Z2-9]{6}$/);
-    assert.equal((await (await call('POST', '/widget/claim', { body: { secret: started.result.secret } })).json()).result.status, 'pending');
-    assert.equal((await (await call('POST', '/widget/claim', { body: { secret: 'nope' } })).json()).result.status, 'expired');
+    const claim = (secret, headers) => call('GET', '/widget/claim?secret=' + encodeURIComponent(secret), { headers });
+    assert.equal((await (await claim(started.result.secret)).json()).result.status, 'pending');
+    assert.equal((await (await claim('nope')).json()).result.status, 'expired');
     assert.equal((await call('GET', '/widget/stats', { headers: { Authorization: 'Bearer ' + 'a'.repeat(32) } })).status, 401, 'no token, no numbers');
     cookie = saved;
     assert.equal((await api('widget:pair', 'ZZZZZZ')).result, false);
     assert.equal((await api('widget:pair', started.result.code.toLowerCase())).result, true, 'the writer types it, loosely');
     cookie = '';
-    const claimed = (await (await call('POST', '/widget/claim', { body: { secret: started.result.secret }, headers: { 'X-Neo-Widget': 'Writer iPhone' } })).json()).result;
+    const claimed = (await (await claim(started.result.secret, { 'X-Neo-Widget': 'Writer iPhone' })).json()).result;
     assert.equal(claimed.status, 'paired');
     assert.match(claimed.token, /^[A-Za-z0-9_-]{32}$/);
     const stats = await call('GET', '/widget/stats', { headers: { Authorization: 'Bearer ' + claimed.token } });
