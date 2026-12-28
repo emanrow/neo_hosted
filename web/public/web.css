@@ -184,7 +184,7 @@ body.light .admin th, body.light .admin td { border-bottom-color: #ddd8ce; }
 /* nothing to hover with: the edges give nothing away, the bar stays put, the page fills the screen */
 body.hosted-touch #hosted-menu-hotzone, body.hosted-touch #nav-hotzone, body.hosted-touch #side-hotzone { display: none; }
 #hosted-menu-button {
-  display: none; position: fixed; top: 4px; left: 6px; z-index: 955;
+  display: none; position: fixed; top: calc(4px + env(safe-area-inset-top, 0px)); left: calc(6px + env(safe-area-inset-left, 0px)); z-index: 955;
   width: 40px; height: 40px; border: 0; border-radius: 8px; background: none;
   color: var(--muted, #8a8a8a); font-size: 22px; line-height: 40px; text-align: center; opacity: .55;
   -webkit-tap-highlight-color: transparent;
@@ -201,8 +201,10 @@ body.hosted-touch #hosted-menubar .hm-has-sub.hm-sub-open > ul { display: block;
 body.hosted-touch #hosted-menubar li:not(.hm-sep):not(.hm-disabled):hover { background: none; color: inherit; }
 body.hosted-touch #hosted-menubar li:not(.hm-sep):not(.hm-disabled):active { background: var(--accent, #c9a86a); color: #1c1c1c; }
 body.hosted-touch #hosted-menubar li.hm-sub-open > .hm-label { color: var(--accent, #c9a86a); }
-body.hosted-touch #bottombar { opacity: 1; height: 52px; }
-body.hosted-touch #paper-scroll, body.hosted-touch #nav-pane, body.hosted-touch #side-pane { bottom: 52px; }
+/* the bar stands clear of the phone's home indicator: the page reaches under it (viewport-fit=cover, set by
+   web/lib/page.js) and the bar takes the inset as padding, so a tab is never where the system's swipe begins */
+body.hosted-touch #bottombar { opacity: 1; height: calc(52px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: calc(14px + env(safe-area-inset-left, 0px)); padding-right: calc(14px + env(safe-area-inset-right, 0px)); }
+body.hosted-touch #paper-scroll, body.hosted-touch #nav-pane, body.hosted-touch #side-pane { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
 body.hosted-touch .tab { padding: 12px 14px; font-size: 15px; }
 body.hosted-touch #back-to-shelf { font-size: 15px; min-height: 40px; }
 body.hosted-touch #zoom-control { display: none; }
@@ -240,13 +242,17 @@ body.hosted-touch button, body.hosted-touch .b-refresh, body.hosted-touch #nav-a
   #author-chip { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #import-btn, #add-shelf-btn { flex: none; white-space: nowrap; }
   #nav-pane, #side-pane { width: min(300px, 86vw); }
-  /* the bottom bar: four tabs and the counters in 390px */
-  #bottombar { padding: 0 6px; gap: 6px; overflow-x: auto; }
-  #tabs { gap: 0; }
-  .tab { padding: 12px 6px; font-size: 13px; white-space: nowrap; }
-  #back-to-shelf { white-space: nowrap; padding: 0 6px; font-size: 18px; }
-  #back-to-shelf > span:not([aria-hidden]) { display: none; } /* the arrow alone: the word is in the tooltip */
-  #counters { gap: 8px; font-size: 11px; white-space: nowrap; }
+  /* the bottom bar: the shelf arrow, four tabs and today's words all on one 375px screen, nothing to drag.
+     The bar is never a scroll container (a drag across the bottom of an iPhone is the system's app switcher,
+     and iOS clips what hangs off a scrolling bar); the tabs share the width and a long translation ellipsises.
+     The selectors carry #bottombar so that they beat the touch rules above, which the plain `.tab` once lost to. */
+  body.hosted-touch #bottombar, #bottombar { padding-left: calc(4px + env(safe-area-inset-left, 0px)); padding-right: calc(4px + env(safe-area-inset-right, 0px)); gap: 4px; overflow: hidden; }
+  #bottombar #tabs { flex: 1 1 auto; gap: 0; min-width: 0; } /* a content basis, so the tabs and the counter share any shortfall */
+  #bottombar .tab { flex: 1 1 auto; min-width: 0; margin: 0; padding: 12px 2px; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bottombar #back-to-shelf { flex: none; white-space: nowrap; padding: 0 6px; font-size: 18px; }
+  #bottombar #back-to-shelf > span:not([aria-hidden]) { display: none; } /* the arrow alone: the word is in the tooltip */
+  /* today's words ("1,234 / 2,000 today" with a goal) yields first and wraps onto two lines before a tab is cut */
+  #bottombar #counters { flex: 0 9 auto; min-width: 0; gap: 8px; font-size: 11px; line-height: 1.2; text-align: right; }
   #pos-counter, #word-counter, #page-counter { display: none; }
 }
 

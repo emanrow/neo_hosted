@@ -65,8 +65,9 @@ function buildHostedPage({ indexHtml, i18n, hostedConfig, assetVersion }) {
   html = html.replace(MARKERS.csp, '');
   // no frameless window to drag
   html = html.replace(MARKERS.dragstrip, '');
-  // a phone lays the page out at its own width (the desktop window never needed saying)
-  html = html.replace(MARKERS.styles, '<meta name="viewport" content="width=device-width, initial-scale=1" />\n  ' + MARKERS.styles);
+  // a phone lays the page out at its own width (the desktop window never needed saying); viewport-fit=cover lets
+  // the page reach under the home indicator so web.css can pad the bottom bar clear of it (env(safe-area-inset-*))
+  html = html.replace(MARKERS.styles, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />\n  ' + MARKERS.styles);
   html = html.replace(MARKERS.i18nScript,
     '<link rel="stylesheet" href="/web/web.css" />\n' +
     `  <script id="neo-i18n" type="application/json">${inlineJSON(i18n)}</script>\n` +
