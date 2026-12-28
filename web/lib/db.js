@@ -114,6 +114,21 @@ const MIGRATIONS = [
         UNIQUE (user_id, book_id, chapter_id)
       );
     `
+  },
+  {
+    // widget tokens (widget-store.js): what a Home Screen widget holds to
+    // read a writer's stats; only the hash is kept, the token lives on the phone
+    id: '005-widget-tokens',
+    sql: `
+      CREATE TABLE IF NOT EXISTS widget_tokens (
+        id           TEXT PRIMARY KEY,
+        user_id      TEXT NOT NULL REFERENCES users(id),
+        token_hash   TEXT NOT NULL UNIQUE,
+        label        TEXT NOT NULL DEFAULT '',
+        created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_used_at TIMESTAMPTZ
+      );
+    `
   }
 ];
 

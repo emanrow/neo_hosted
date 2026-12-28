@@ -10,6 +10,7 @@
 const path = require('node:path');
 const { SPELL_LANGUAGES, defaultSpellLanguage } = require('./spell');
 const { blackline } = require('./merge');
+const { LoginThrottle } = require('./auth');
 
 const SECRET_NAME = /^[a-z0-9-]{1,32}$/;
 
@@ -18,6 +19,7 @@ const SECRET_NAME = /^[a-z0-9-]{1,32}$/;
  * @param {{ spell: import('./spell').SpellService, secretBox: object, versions: { hosted: string, neo: string }, rootDir: string, feedback: { send: (ctx: object, message: string) => Promise<boolean> } }} deps
  */
 const SHARE_HTML_LIMIT = 20 * 1024 * 1024;        // a book with its fonts and cover inlined
+const widgetPairsPerWriter = new LoginThrottle({ limit: 10 });   // wrong pairing codes from one writer per window
 
 function registerHandlers(api, { spell, secretBox, versions, rootDir, feedback }) {
   // ---------- library ----------
@@ -84,6 +86,17 @@ function registerHandlers(api, { spell, secretBox, versions, rootDir, feedback }
     return ctx.shares.publish({ userId: ctx.user.id, bookId, chapterId: chapterId || '', title: String(title || '').slice(0, 300), html });
   });
   api.handle('share:remove', (ctx, token) => ctx.shares.remove(ctx.user.id, token));
+
+  // ---------- the phone widget (hosted only; web-widget.js is the dialog) ----------
+  // the writer types the code their widget shows; the widget collects its token on its own (server.js's /widget/* routes)
+  api.handle('widget:pair', (ctx, code) => {
+    if (!widgetPairsPerWriter.allowed(ctx.user.id)) throw new Error(ctx.t('Too many tries; wait a few minutes and ask the widget for a new code'));
+    const paired = ctx.pairings.claim(code, ctx.user.id);
+    if (!paired) widgetPairsPerWriter.failed(ctx.user.id);
+    return paired;
+  });
+  api.handle('widget:list', (ctx) => ctx.widgets.list(ctx.user.id));
+  api.handle('widget:remove', (ctx, id) => ctx.widgets.remove(ctx.user.id, String(id || '')));
 
   // ---------- history (hosted only; web-history.js is the reader) ----------
   api.handle('revision:list', (ctx, bookId, chapterId) => ctx.revisions.list(bookId, chapterId));
