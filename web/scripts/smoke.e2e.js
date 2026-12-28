@@ -215,6 +215,13 @@ const check = (ok, what) => { if (!ok) throw new Error('FAILED: ' + what); conso
   await small.waitForSelector('#editor-view:not([hidden])', { timeout: 10000 });
   await wait(600);
   check(await small.evaluate(() => document.body.classList.contains('hosted-touch')), 'a touch screen gets the ☰ button');
+  const bar = await small.evaluate(() => {
+    const el = document.getElementById('bottombar');
+    const edges = [...document.querySelectorAll('#tabs .tab'), document.getElementById('goal-counter')].map((n) => Math.round(n.getBoundingClientRect().right));
+    const canvas = document.getElementById('paper-scroll').getBoundingClientRect();
+    return { screen: innerWidth, rightEdges: edges, scrollable: el.scrollWidth > el.clientWidth, barTop: Math.round(el.getBoundingClientRect().top), pageBottom: Math.round(canvas.bottom) };
+  });
+  check(!bar.scrollable && bar.rightEdges.every((r) => r <= bar.screen) && bar.pageBottom <= bar.barTop, 'the bottom bar holds every tab and today\'s words on a phone screen with nothing to drag (' + JSON.stringify(bar) + ')');
   await small.tap('#hosted-menu-button');
   await wait(400);
   await small.tap('#hosted-menubar .hm-title:has-text("File")');
