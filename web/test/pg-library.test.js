@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { describe, test, before, after } = require('node:test');
+const { resetDatabase } = require('./scratch-db');
 
 const DATABASE_URL = process.env.NEO_TEST_DATABASE_URL;
 
@@ -33,8 +34,7 @@ describe('PgLibrary', { skip: DATABASE_URL ? false : 'NEO_TEST_DATABASE_URL is n
   const libraryFor = (userId) => openPgLibrary({ db, userId, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'neo-hosted-pglib-')), t, logError: quiet });
 
   before(async () => {
-    await db.query('DROP TABLE IF EXISTS widget_tokens, shares, branch_bases, book_files, branches, books, libraries, revisions, users, schema_migrations');
-    await db.migrate();
+    await resetDatabase(db);
     const users = new PgUserStore(db);
     writerId = (await users.create({ email: 'rows@example.com', passwordHash: 'h' })).id;
     otherId = (await users.create({ email: 'other@example.com', passwordHash: 'h' })).id;

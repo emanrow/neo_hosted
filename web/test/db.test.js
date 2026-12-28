@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { describe, test, before, after } = require('node:test');
+const { resetDatabase, dropEverything } = require('./scratch-db');
 
 const DATABASE_URL = process.env.NEO_TEST_DATABASE_URL;
 
@@ -21,9 +22,7 @@ describe('PgUserStore', { skip: DATABASE_URL ? false : 'NEO_TEST_DATABASE_URL is
   const db = openDatabase(DATABASE_URL);
   const store = new PgUserStore(db);
 
-  before(async () => {
-    await db.query('DROP TABLE IF EXISTS widget_tokens, shares, branch_bases, book_files, branches, books, libraries, revisions, users, schema_migrations');
-  });
+  before(() => dropEverything(db));
   after(() => db.close());
 
   test('migrate applies each step once and remembers it', async () => {
@@ -114,8 +113,7 @@ describe('RevisionLog', { skip: DATABASE_URL ? false : 'NEO_TEST_DATABASE_URL is
   let writer;
 
   before(async () => {
-    await db.query('DROP TABLE IF EXISTS widget_tokens, shares, branch_bases, book_files, branches, books, libraries, revisions, users, schema_migrations');
-    await db.migrate();
+    await resetDatabase(db);
     writer = await new PgUserStore(db).create({ email: 'rev@example.com', passwordHash: 'h' });
   });
   after(() => db.close());
