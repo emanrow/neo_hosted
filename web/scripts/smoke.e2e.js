@@ -119,6 +119,31 @@ const check = (ok, what) => { if (!ok) throw new Error('FAILED: ' + what); conso
   check((await page.evaluate(() => book.chapterOrder.length)) === 1, 'a save whose answer was lost is not taken for another device\'s edit');
   await wait(1800); // the last words save
 
+  // ---- today's words while a book is still loading (a phone on a slow signal) ----
+  // the editor's selection timer counts the page while the chapters are still on
+  // their way; that pass used to see no words and move today's start to zero
+  await page.evaluate(async () => {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    book.dailyCounts = { [writingDay(d)]: { start: 0, end: bookWordCount() } };
+    await saveMeta();
+  });
+  const wordsBefore = await page.evaluate(() => bookWordCount());
+  await page.evaluate(() => backToShelf());
+  await wait(600);
+  await page.reload();
+  await page.waitForSelector('#shelves .book', { timeout: 10000 });
+  await page.route('**/api/chapter:read', async (route) => { await wait(1200); await route.continue(); });
+  await page.click('#shelves .book');
+  await wait(500);
+  await page.evaluate(() => document.dispatchEvent(new Event('selectionchange')));
+  await page.waitForSelector('#editor-view:not([hidden])', { timeout: 10000 });
+  await page.unroute('**/api/chapter:read');
+  await wait(1200);
+  const today = await page.evaluate(() => book.dailyCounts[writingDay()]);
+  check(today && today.start === wordsBefore && today.end === wordsBefore, 'a count taken while the chapters load does not become today\'s words (' + JSON.stringify(today) + ')');
+  await page.click('#chapters .chapter-body');
+  await page.keyboard.press('End');
+
   // ---- the rooms off the hallway: each opens, takes one action, closes on Escape ----
   const room = async (what, open, selector, act) => {
     await page.evaluate(open);

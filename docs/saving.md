@@ -31,6 +31,7 @@ That third rule is right for two laptops sharing a folder over iCloud. It assume
 | A write that was accepted is there to read | yes | yes: `pg-library.js` returns after the commit | kept |
 | Writes from this window arrive in order | yes, one process | no: two requests can cross | the saver keeps one lane per chapter and only ever sends the newest words |
 | The file changes only through this window or another device | yes | also: a branch switch, a restore from History | `web-branches.js` reloads the page; `web-history.js` restores through `chapter:write` plus `refreshFromDisk`, so replaced words go to Darlings |
+| A book's chapters are there the moment `book.json` is | near enough: `openBook` reads them one by one, in microseconds | seconds, on a phone; the editor's own timers count the page meanwhile, see zero words, and `trackDailyWords` moves today's start down to zero, so today reads as the whole book | `web-counters.js` skips a counter pass while the editor is still hidden; `web/lib/daily-words.js` mends a day already damaged on every read and write of `book.json` |
 | A failed write can wait for the next flush (20 s) | fine on a disk | a deploy answers 5xx for a minute; a session can end | the saver retries on its own, with a growing pause, and the editor's `writing` count keeps `refreshFromDisk` from adopting the stale copy meanwhile |
 
 ## The twin chapter, step by step
@@ -63,6 +64,8 @@ Nothing changed in `app.js`. Its conflict rule stays, because it is right when t
 | A stale tab left open overnight | adopts the other device's words at its next refresh; its own unsaved words, if any, make a twin | no | nothing |
 
 **Server side, last write wins.** `chapter:write` has no version check: a request carrying older words than the row overwrites it, and `refreshFromDisk` is the only guard. A stamp in the request (`If-Match` on `modified`) would let the server refuse a stale write, but `app.js` cannot tell that refusal from a disk error, so until the editor can ask what to do with it, the row plus the revision log is the safer pair: every version is in History.
+
+**Today's words.** The same gap, read instead of written: `openBook` sets `book`, then awaits one `chapter:read` per chapter; `selectionchange` (a tap on the cover) starts a 150 ms timer that calls `updateCounters()`, and on a phone that timer fires while the chapters are still on their way. The count is zero, `trackDailyWords` takes zero for a cut ("cutting is writing too") and moves today's start to zero, and the progress dialog shows today equal to the total. `web/public/web-counters.js` skips the pass while `#editor-view` is hidden, which `openBook` only shows once every chapter is in; `web/lib/daily-words.js` mends a day whose start is zero after days with words, so a `book.json` damaged before the fix reads right at once and is healed by its next save. The smoke run reproduces the gap with a slowed `chapter:read` route.
 
 **Upstream.** One line in `refreshFromDisk` would make the desktop as robust: a server copy that equals the page's current text is not a conflict, whatever `savedHTML` says. That belongs in a pull request to upstream, not in this fork's `app.js` (CLAUDE.md, rule 5).
 
