@@ -16,7 +16,7 @@ The write path was reviewed end to end on 2026-10-08 after a twin chapter "from 
 1. **Merge instead of a twin** when two devices really did edit one chapter between refreshes: the paragraph-grain three-way merge in `web/lib/merge.js` with the revision log's last common save as the base, a twin only for the paragraphs changed on both sides. Needs a hosted-side hook before `refreshFromDisk`'s conflict rule, since `app.js` stays upstream's.
 2. **A local copy while a save is stalled** (`localStorage`, cleared once the lane lands), so a page closed during an outage still has its words at the next sign-in.
 3. **The saver for sidecars** (`json:write`: stickies, darlings, footnotes, the rooms) once a room needs it; today a failed sidecar write waits for its owner's next flush.
-4. **Upstream**: in `refreshFromDisk`, a disk copy equal to the page's current text is not a conflict. A one-line pull request to upstream; Pocket over a flaky bridge has the same gap.
+4. **Upstream**: in `refreshFromDisk`, a disk copy equal to the page's current text is not a conflict. A one-line pull request to upstream; Pocket over a flaky bridge has the same gap. And in `openBook`, counters should wait until the chapters are read: `updateCounters()` from the selection or scroll timer during that gap counts zero words and moves today's start to zero ([saving.md](saving.md), "Today's words"); the hosted edition skips the pass in `web-counters.js`.
 
 ## Storage
 

@@ -222,6 +222,10 @@ describe('the hosted server', () => {
     assert.deepEqual((await api('json:read', book.id, 'stickies', null)).result, [{ a: 1 }]);
     assert.equal(typeof (await api('book:writeMeta', book.id, { ...book, title: 'Renamed' })).result, 'string');
     assert.equal((await api('book:readMeta', book.id)).result.title, 'Renamed');
+    // today's words: a day whose start fell to zero is mended on the way in and on the way out
+    const damaged = { '2026-12-20': { start: 1800, end: 2698 }, '2026-12-28': { start: 0, end: 2698 } };
+    await api('book:writeMeta', book.id, { ...book, title: 'Renamed', dailyCounts: damaged });
+    assert.deepEqual((await api('book:readMeta', book.id)).result.dailyCounts['2026-12-28'], { start: 2698, end: 2698 });
     assert.deepEqual((await api('library:listBooks')).result.map((b) => b.title), ['Renamed']);
     assert.match((await api('app:version')).result, /\(NEO \d+\.\d+\.\d+\)$/);
 

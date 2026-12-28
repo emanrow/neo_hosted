@@ -10,6 +10,7 @@
 const path = require('node:path');
 const { SPELL_LANGUAGES, defaultSpellLanguage } = require('./spell');
 const { blackline } = require('./merge');
+const { healDailyCounts } = require('./daily-words');
 
 const SECRET_NAME = /^[a-z0-9-]{1,32}$/;
 
@@ -27,8 +28,9 @@ function registerHandlers(api, { spell, secretBox, versions, rootDir, feedback }
 
   // ---------- books ----------
   api.handle('book:create', (ctx, meta) => ctx.library.createBook(meta || {}));
-  api.handle('book:readMeta', (ctx, bookId) => ctx.library.readBookMeta(bookId));
-  api.handle('book:writeMeta', (ctx, bookId, meta) => ctx.library.writeBookMeta(bookId, meta));
+  // today's words mended both ways, so the page and the widgets read one answer (daily-words.js)
+  api.handle('book:readMeta', async (ctx, bookId) => healDailyCounts(await ctx.library.readBookMeta(bookId)));
+  api.handle('book:writeMeta', (ctx, bookId, meta) => ctx.library.writeBookMeta(bookId, healDailyCounts(meta)));
   // the page already asked the writer; the folder goes to the library's Trash
   api.handle('book:delete', (ctx, bookId) => ctx.library.trashBook(bookId));
 
