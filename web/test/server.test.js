@@ -444,6 +444,44 @@ describe('the hosted server', () => {
     assert.equal((await api('share:remove', share.token)).result, false);
   });
 
+  test('a phone widget pairs by a typed code and then reads the stats, and nothing else, with its token', async () => {
+    const book = (await api('book:create', { title: 'Counted' })).result;
+    await api('book:writeMeta', book.id, { ...book, wordCount: 1200, wordGoal: 50000, dailyCounts: { '2026-12-28': { start: 900, end: 1200 } } });
+    await api('library:write', { ...(await api('library:read')).result, dailyGoal: 500, dayEndsAt: 4 });
+    const saved = cookie;
+    cookie = '';
+    // the widget, with no cookie: a code to show, then asking until it is typed
+    const started = await (await call('GET', '/widget/pair', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).json();
+    assert.match(started.result.code, /^[A-Z2-9]{6}$/);
+    const claim = (secret, headers) => call('GET', '/widget/claim?secret=' + encodeURIComponent(secret), { headers });
+    assert.equal((await (await claim(started.result.secret)).json()).result.status, 'pending');
+    assert.equal((await (await claim('nope')).json()).result.status, 'expired');
+    assert.equal((await call('GET', '/widget/stats', { headers: { Authorization: 'Bearer ' + 'a'.repeat(32) } })).status, 401, 'no token, no numbers');
+    cookie = saved;
+    assert.equal((await api('widget:pair', 'ZZZZZZ')).result, false);
+    assert.equal((await api('widget:pair', started.result.code.toLowerCase())).result, true, 'the writer types it, loosely');
+    cookie = '';
+    const claimed = (await (await claim(started.result.secret, { 'X-Neo-Widget': 'Writer iPhone' })).json()).result;
+    assert.equal(claimed.status, 'paired');
+    assert.match(claimed.token, /^[A-Za-z0-9_-]{32}$/);
+    const stats = await call('GET', '/widget/stats', { headers: { Authorization: 'Bearer ' + claimed.token } });
+    assert.equal(stats.status, 200);
+    const { result } = await stats.json();
+    assert.equal(result.dailyGoal, 500);
+    assert.equal(result.dayEndsAt, 4);
+    const counted = result.books.find((b) => b.id === book.id);
+    assert.deepEqual(counted, { id: book.id, title: 'Counted', modified: counted.modified, wordCount: 1200, wordGoal: 50000, dailyCounts: { '2026-12-28': { start: 900, end: 1200 } } });
+    assert.ok(result.books.every((b) => !('chapterOrder' in b) && !('chapters' in b)), 'numbers only');
+    cookie = saved;
+    const listed = (await api('widget:list')).result;
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].label, 'Writer iPhone');
+    assert.equal((await api('widget:remove', listed[0].id)).result, true);
+    cookie = '';
+    assert.equal((await call('GET', '/widget/stats', { headers: { Authorization: 'Bearer ' + claimed.token } })).status, 401, 'unpaired: the widget asks for a new code');
+    cookie = saved;
+  });
+
   test('Export → PDF goes to the printer when there is one, and says so to the page', async () => {
     const book = '<!DOCTYPE html><html><head><title>A Book</title></head><body><section class="chapter"><p>Words.</p></section></body></html>';
     const print = (body, query = '') => call('POST', '/api/export:pdf' + query, { raw: body, headers: { 'Content-Type': 'text/html; charset=utf-8' } });

@@ -251,6 +251,21 @@ body.hosted-touch button, body.hosted-touch .b-refresh, body.hosted-touch #nav-a
 .hf-text { width: 100%; min-height: 120px; padding: 8px; border: 1px solid #3a3a3a; border-radius: 6px; background: #171717; color: #ddd; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
 body.light .hf-text { background: #fff; color: #222; border-color: #ddd8ce; }
 
+/* ---------- the phone widget (Help → iPhone Widget…) ---------- */
+.hosted-widget-modal { width: min(520px, 94vw); }
+.hw-lead p { font-size: 14px; line-height: 1.55; margin: 0 0 .8em; }
+.hw-pair { display: flex; gap: 10px; align-items: center; margin: 6px 0 8px; }
+.hw-note { min-height: 1.2em; margin: 0 0 12px; }
+.hw-code { width: 9ch; padding: 8px 10px; border: 1px solid #3a3a3a; border-radius: 6px; background: #171717; color: #ddd; font: inherit; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; text-align: center; }
+body.light .hw-code { background: #fff; color: #222; border-color: #ddd8ce; }
+.hw-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #333; }
+body.light .hw-list { border-color: #e4dfd5; }
+.hw-list li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #333; font-size: 14px; }
+body.light .hw-list li { border-color: #e4dfd5; }
+.hw-list li span:first-child { flex: 1; }
+.hw-list .hw-when { color: var(--muted, #8a8a8a); font-size: 12px; }
+.hw-empty { color: var(--muted, #8a8a8a); font-size: 13px; margin: 0; }
+
 /* ---------- timeline (View → Timeline…) ---------- */
 .hosted-timeline-modal { width: min(1100px, 96vw); display: flex; flex-direction: column; max-height: 90vh; }
 .ht-sets { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }

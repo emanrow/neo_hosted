@@ -40,6 +40,16 @@ Two stores, one contract (`web/lib/user-store.js`): `count`, `findByEmail`, `fin
 
 A writer's cover-art key (`secret:set` / `secret:has` / `cover:paint`) is stored in their own `secrets.json`, outside the library folder, encrypted with AES-256-GCM under a key derived from `NEO_SESSION_SECRET` by HKDF (`web/lib/secrets.js`). The desktop uses the OS keychain for the same job. Rotating the secret makes stored keys unreadable, which is the honest outcome: writers paste theirs in again. Nothing from `secrets.json` ever enters a library, a backup zip, or a download.
 
+## Widget tokens
+
+A Home Screen widget on a writer's phone shows their words for today, the book's total and both goals. It cannot hold a cookie and should never hold a password, so it has a key of its own, handed over by a pairing (`web/lib/widget-store.js`, the `/widget/*` routes in `server.js`):
+
+1. The widget asks `GET /widget/pair` for a six-letter code (no 0/O or 1/I/L) and a secret, shows the code, and keeps the secret. Codes last ten minutes and live in memory; a restart only means asking again.
+2. The writer types the code into Help → iPhone Widget… (`widget:pair`, cookie and same-origin as every channel). Ten wrong codes in fifteen minutes close that door for a while.
+3. The widget asks `GET /widget/claim?secret=` until the answer is `paired`, which carries the token once. From then on `GET /widget/stats` with `Authorization: Bearer <token>` answers `writingStats()` (`web/lib/writing-stats.js`): `dailyGoal`, `dayEndsAt`, and per book `wordCount`, `wordGoal`, `title`, `modified` and the last 60 days of `dailyCounts` as `app.js` keeps them. No chapter is read; the route cannot reach a word.
+
+Only the SHA-256 of a token is stored (`widgets.json` on a laptop, the `widget_tokens` table with Postgres), so the volume or a database dump gives nobody a working key. The dialog lists every paired widget with when it last read, and Unpair deletes its row; the next read answers 401 and the widget shows a new code. Removing an account removes its widgets. "Today" is not computed on the server: the writing day rolls over at the writer's `dayEndsAt` on the writer's clock, and the widget runs on the same phone as the editor, so it does that arithmetic itself from `dailyCounts`.
+
 ## The owner's page
 
 `GET /admin` is for the owner: whoever `NEO_ADMIN_EMAILS` names, else the oldest account (the first one made on a fresh deployment). Anyone else, signed in or not, gets Not found, so the page gives nothing away. It lists every account (created, confirmed, books, library size, daily zips, public pages), the server's settings and the volume's size, and offers one action: remove an account, with its address typed back. Removal zips the library as the desktop folder under `removed/` on the volume first, then takes down the account's public pages and history, deletes its rows (or moves its folder under `removed/`) and the user row; the owner cannot remove themself. A line in the server's `neo-errors.log` records who removed whom. It is server-rendered with no script (`web/lib/admin-page.js`), English only.

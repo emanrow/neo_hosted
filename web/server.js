@@ -47,6 +47,8 @@ const { createObjectStore, NO_OBJECT_STORE } = require('./lib/object-store');
 const { createImageStore } = require('./lib/image-store');
 const { createPrintClient, NO_PRINT_CLIENT, PRINT_CHOICES, printSettingsFrom } = require('./lib/print-client');
 const { JsonShareStore, PgShareStore, isToken } = require('./lib/share-store');
+const { JsonWidgetStore, PgWidgetStore, WidgetPairings } = require('./lib/widget-store');
+const { writingStats } = require('./lib/writing-stats');
 const { registerHandlers } = require('./lib/handlers');
 const { SpellService, SPELL_LANGUAGES } = require('./lib/spell');
 const { buildHostedPage, assetVersionFor, PAGE_CSP } = require('./lib/page');
@@ -98,6 +100,8 @@ function createApp(config, deps = {}) {
   const objectStore = deps.objectStore || (config.backupBucket ? createObjectStore(config.backupBucket) : NO_OBJECT_STORE);
   const printer = deps.printer || (config.printer ? createPrintClient(config.printer) : NO_PRINT_CLIENT);
   const shares = db ? new PgShareStore(db) : new JsonShareStore(path.join(config.dataDir, 'shares'));
+  const widgets = db ? new PgWidgetStore(db) : new JsonWidgetStore(path.join(config.dataDir, 'widgets.json'));   // phone widgets' tokens (hashed)
+  const pairings = new WidgetPairings();                                                                           // codes on screen right now
   // Migrate, then take over a users.json if one is there and the table is
   // empty, and every writer's library folder whose rows are still empty.
   // Files are renamed, not deleted, so nothing is lost if an import turns
@@ -131,6 +135,7 @@ function createApp(config, deps = {}) {
   const throttle = new LoginThrottle();
   const mailPerAddress = new LoginThrottle({ limit: 5 });   // emails to one address per window
   const mailPerClient = new LoginThrottle({ limit: 20 });   // emails asked for from one client per window (a writing group shares an address)
+  const widgetPairsPerClient = new LoginThrottle({ limit: 30 });   // pairing codes handed to one client per window
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   // everything the two pages load by URL: a changed file changes every asset URL on the next deploy
   const assetVersion = assetVersionFor([
@@ -182,7 +187,7 @@ function createApp(config, deps = {}) {
     // this writer's slice of the revision log, keyed by the branch they are in; a no-op without a database
     const onBranch = async (bookId) => ({ userId: user.id, bookId, branch: await branches.activeBranch(bookId) });
     return {
-      user, req, locale, t, logError, branches, library, images, shares, honored,
+      user, req, locale, t, logError, branches, library, images, shares, widgets, pairings, honored,
       welcomePending: honored && !settings.welcomedAt,   // the one-time welcome is still owed
       merger: createMerger({ branches, library }),
       revisions: {
@@ -485,6 +490,42 @@ function createApp(config, deps = {}) {
   }
 
   // ---------------------------------------------------------------------
+  // The phone widget: three GET routes with no cookie (lib/widget-store.js).
+  // A widget starts by asking for a code, shows it, and asks again until
+  // the writer has typed it into NEO (widget:pair); from then on it reads
+  // the stats with the token it was handed. GETs, because a widget's load()
+  // may only read; the pairing's secret lives ten minutes and is spent on
+  // its first good answer. Every answer here is 200 with a status word for
+  // "not yet", since the phone treats a 4xx at install as a broken widget;
+  // only a token that is no longer good gets a 401, which tells the widget
+  // to pair again.
+  // ---------------------------------------------------------------------
+  function handleWidgetPair(req, res) {
+    const client = clientAddress(req, config.trustProxy);
+    if (!widgetPairsPerClient.allowed(client)) throw new HttpError(429, 'Too many pairing codes asked for; try again later');
+    widgetPairsPerClient.failed(client);
+    sendJSON(res, 200, { ok: true, result: pairings.start() });
+  }
+
+  async function handleWidgetClaim(url, req, res) {
+    const outcome = pairings.redeem(String(url.searchParams.get('secret') || ''));
+    if (outcome.status !== 'paired') return sendJSON(res, 200, { ok: true, result: { status: outcome.status } });
+    const user = await users.findById(outcome.userId);
+    if (!user) return sendJSON(res, 200, { ok: true, result: { status: 'expired' } });
+    const { token } = await widgets.create(user.id, req.headers['x-neo-widget'] || 'iPhone widget');
+    sendJSON(res, 200, { ok: true, result: { status: 'paired', token } });
+  }
+
+  async function handleWidgetStats(req, res) {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ''));
+    const widget = bearer ? await widgets.find(bearer[1]) : null;
+    const user = widget ? await users.findById(widget.userId) : null;
+    if (!user) throw new HttpError(401, 'This widget is no longer paired');
+    const ctx = contextFor(user, req);
+    sendJSON(res, 200, { ok: true, result: await writingStats(ctx.library) });
+  }
+
+  // ---------------------------------------------------------------------
   // Routing
   // ---------------------------------------------------------------------
   async function route(req, res) {
@@ -514,6 +555,9 @@ function createApp(config, deps = {}) {
       if (p === '/auth/reset') return handleReset(req, res);
     }
     if (method === 'GET' && p === '/auth/verify') return handleVerify(url, req, res);
+    if (method === 'GET' && p === '/widget/pair') return handleWidgetPair(req, res);
+    if (method === 'GET' && p === '/widget/claim') return handleWidgetClaim(url, req, res);
+    if (method === 'GET' && p === '/widget/stats') return handleWidgetStats(req, res);
 
     const user = await currentUser(req);
 
@@ -646,6 +690,7 @@ function createApp(config, deps = {}) {
     const keep = path.join(removedDir, `${libName(target.id)}-${stamp}`);
     if (db || fs.existsSync(libraryDir)) writeFileDurable(keep + '.zip', await library.exportZip(images.forExport));
     await shares.removeAll(target.id);
+    await widgets.removeAll(target.id);
     await revisions.erase(target.id);
     if (db) await library.erase();
     if (fs.existsSync(root)) fs.renameSync(root, keep);
