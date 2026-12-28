@@ -19,11 +19,9 @@
 
 const DAYS_KEPT = 60;
 
-// The stats dialog's healing of a day that was wrongly started at 0 (a
-// counter pass before the chapters had loaded). The module lands with that
-// fix; until it has, counts are read as they stand.
-let healDailyCounts = (meta) => meta;
-try { ({ healDailyCounts } = require('./daily-words')); } catch { /* not merged yet: raw counts */ }
+// The same healing the progress dialog gets (book:readMeta): a day that was
+// wrongly started at 0 by a counter pass before the chapters had loaded.
+const { healDailyCounts } = require('./daily-words');
 
 const asCount = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n) : 0);
 
