@@ -209,6 +209,8 @@ const check = (ok, what) => { if (!ok) throw new Error('FAILED: ' + what); conso
   await small.click('#submit');
   await small.waitForURL(`http://127.0.0.1:${PORT}/`);
   await small.waitForSelector('#shelves .book, #shelves .new-book', { timeout: 10000 });
+  const header = await small.evaluate(() => ({ shelfButton: Math.round(document.getElementById('add-shelf-btn').getBoundingClientRect().right), screen: innerWidth, page: document.documentElement.scrollWidth }));
+  check(header.shelfButton <= header.screen && header.page <= header.screen, 'the shelf header keeps + Shelf on the screen at phone width (' + JSON.stringify(header) + ')');
   await small.click('#shelves .book');
   await small.waitForSelector('#editor-view:not([hidden])', { timeout: 10000 });
   await wait(600);

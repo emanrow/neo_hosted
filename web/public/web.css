@@ -233,6 +233,12 @@ body.hosted-touch button, body.hosted-touch .b-refresh, body.hosted-touch #nav-a
   #paper, #aux-paper { width: 100%; max-width: 100%; margin: 0 0 80px; }
   .sheet, #aux-paper { padding: 30px 20px 60px; box-shadow: none; border: none; min-height: 92vh; }
   #bookshelf-view { padding: 20px 16px 60px; }
+  /* the shelf header: the wordmark, the author's name and two buttons do not fit one phone-width row, and the
+     buttons ran off the right edge; the name and the buttons take a row of their own under the wordmark */
+  #shelf-header { flex-wrap: wrap; align-items: center; row-gap: 10px; margin-bottom: 28px; }
+  .shelf-header-right { flex: 1 1 100%; justify-content: space-between; gap: 10px; min-width: 0; }
+  #author-chip { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #import-btn, #add-shelf-btn { flex: none; white-space: nowrap; }
   #nav-pane, #side-pane { width: min(300px, 86vw); }
   /* the bottom bar: four tabs and the counters in 390px */
   #bottombar { padding: 0 6px; gap: 6px; overflow-x: auto; }
