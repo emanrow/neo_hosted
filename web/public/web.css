@@ -454,3 +454,8 @@ body.light .hw-ink.hw-on { border-color: #222; box-shadow: 0 0 0 1px #fff; }
 .hosted-print-modal label { display: flex; flex-direction: column; gap: 6px; }
 .hosted-print-modal select { padding: 6px 8px; border: 1px solid #3a3a3a; border-radius: 6px; background: #171717; color: #ddd; font: inherit; font-size: 13px; }
 body.light .hosted-print-modal select { background: #fff; color: #222; border-color: #ddd8ce; }
+
+/* ---------- the progress dialog's goals (File → Goals…) ---------- */
+/* An unset goal shows the desktop's example numbers as placeholders; on a
+   phone's dark field they read as values, so they stand italic and faint. */
+.stats-goals input::placeholder { font-style: italic; opacity: .45; }
